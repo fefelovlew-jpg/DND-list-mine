@@ -4,10 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Лист ожиданий от игры</title>
-  <!-- Шрифт для читаемости -->
   <link href="https://fonts.googleapis.com/css2?family=PT+Sans:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
-  <!-- Библиотека для скриншота листа -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
   <style>
     * {
       box-sizing: border-box;
@@ -24,7 +21,6 @@
       min-height: 100vh;
     }
 
-    /* Контейнер-обертка для адаптивности */
     .wrapper {
       width: 100%;
       max-width: 900px;
@@ -33,11 +29,10 @@
       align-items: center;
     }
 
-    /* Сам лист (пропорции как у изображения) */
     .sheet {
       position: relative;
       width: 100%;
-      aspect-ratio: 1024 / 1455; /* Пропорции вашего исходника */
+      aspect-ratio: 1024 / 1455;
       background-image: url('sheet.png');
       background-size: 100% 100%;
       background-repeat: no-repeat;
@@ -46,10 +41,9 @@
       overflow: hidden;
     }
 
-    /* Общие стили для полей ввода поверх листа */
     .field {
       position: absolute;
-      background: rgba(255, 255, 255, 0.01); /* почти прозрачный фон */
+      background: rgba(255, 255, 255, 0.01);
       border: 1px dashed transparent;
       outline: none;
       font-family: 'PT Sans', sans-serif;
@@ -72,8 +66,6 @@
       font-style: italic;
     }
 
-    /* Позиционирование полей в процентах относительно листа */
-    /* ИМЯ ИГРОКА (на линии после "ИМЯ ИГРОКА:") */
     #player-name {
       top: 10.6%;
       left: 39.1%;
@@ -85,7 +77,6 @@
       line-height: 1.1;
     }
 
-    /* ПОТЕНЦИАЛЬНО ЧУВСТВИТЕЛЬНЫЕ ЭЛЕМЕНТЫ */
     #sensitive {
       top: 34.2%;
       left: 15.4%;
@@ -93,7 +84,6 @@
       height: 17.6%;
     }
 
-    /* НАДЕЖДЫ И ОЖИДАНИЯ ИГРОКА */
     #hopes {
       top: 62.6%;
       left: 15.4%;
@@ -101,7 +91,6 @@
       height: 12.5%;
     }
 
-    /* ОПАСЕНИЯ ЗА СТОЛОМ */
     #fears {
       top: 81.0%;
       left: 15.4%;
@@ -109,7 +98,6 @@
       height: 12.0%;
     }
 
-    /* Кнопка подтверждения в самом низу листа */
     #submit-btn {
       position: absolute;
       bottom: 1.2%;
@@ -141,7 +129,6 @@
       transform: translateX(-50%);
     }
 
-    /* Модальное окно успеха */
     .modal-overlay {
       position: fixed;
       inset: 0;
@@ -192,22 +179,18 @@
 
 <div class="wrapper">
   <div class="sheet" id="sheet">
-    <!-- Поле имени -->
     <input type="text" id="player-name" class="field" placeholder="Введите имя..." autocomplete="off">
 
-    <!-- Большие текстовые поля -->
     <textarea id="sensitive" class="field" placeholder="Напишите здесь..."></textarea>
     <textarea id="hopes" class="field" placeholder="Напишите здесь..."></textarea>
     <textarea id="fears" class="field" placeholder="Напишите здесь..."></textarea>
 
-    <!-- Кнопка -->
     <button id="submit-btn" type="button">Подтвердить</button>
   </div>
 
   <div class="error-msg" id="error-msg">Не удалось отправить. Проверьте соединение и попробуйте ещё раз.</div>
 </div>
 
-<!-- Модальное окно об успешной отправке -->
 <div class="modal-overlay" id="success-modal">
   <div class="modal">
     <h2>Ваша заявка отправлена!</h2>
@@ -217,10 +200,8 @@
 
 <script>
   // === НАСТРОЙКИ ===
-  // AJAX-endpoint FormSubmit для вашей почты
   const FORMSUBMIT_ENDPOINT = "https://formsubmit.co/ajax/fefelov.lew@gmail.com";
 
-  // Поля для авто-подгонки шрифта
   const fields = [
     document.getElementById('sensitive'),
     document.getElementById('hopes'),
@@ -230,7 +211,6 @@
   const sheet = document.getElementById('sheet');
   const submitBtn = document.getElementById('submit-btn');
 
-  // Функция подбора размера шрифта индивидуально для каждого поля
   function adjustFontSize(el) {
     const sheetWidth = sheet.clientWidth;
     const baseSize = Math.max(10, sheetWidth * 0.0165);
@@ -245,7 +225,6 @@
     }
   }
 
-  // Для однострочного имени — уменьшаем, если не влезает по ширине
   function adjustNameFontSize() {
     const sheetWidth = sheet.clientWidth;
     let currentSize = Math.max(12, sheetWidth * 0.017);
@@ -258,25 +237,22 @@
     }
   }
 
-  // Навешиваем слушатели на все поля
   fields.forEach(field => {
     field.addEventListener('input', () => adjustFontSize(field));
   });
   nameInput.addEventListener('input', adjustNameFontSize);
 
-  // При изменении размера окна пересчитываем размеры
   window.addEventListener('resize', () => {
     fields.forEach(field => adjustFontSize(field));
     adjustNameFontSize();
   });
 
-  // Первичная инициализация после загрузки
   window.addEventListener('load', () => {
     fields.forEach(field => adjustFontSize(field));
     adjustNameFontSize();
   });
 
-  // === ОТПРАВКА ЧЕРЕЗ FORMSUBMIT ===
+  // === ОТПРАВКА ТОЛЬКО ТЕКСТА ===
   submitBtn.addEventListener('click', async () => {
     const playerName = nameInput.value.trim();
     const sensitiveText = document.getElementById('sensitive').value.trim();
@@ -295,59 +271,39 @@
     submitBtn.textContent = 'Отправка...';
 
     try {
-  // Временно скрываем кнопку, чтобы она не попала на скриншот
-  submitBtn.style.visibility = 'hidden';
+      // FormData без файла: простой запрос без preflight
+      const formData = new FormData();
+      formData.append('name', playerName);
+      formData.append('_subject', `Лист ожиданий D&D — ${playerName}`);
+      formData.append('_template', 'table');
+      formData.append('_captcha', 'false');
+      formData.append('Имя игрока', playerName);
+      formData.append('Потенциально чувствительные элементы', sensitiveText || '(не заполнено)');
+      formData.append('Надежды и ожидания игрока', hopesText || '(не заполнено)');
+      formData.append('Опасения за столом', fearsText || '(не заполнено)');
 
-  // Делаем снимок листа в высоком качестве
-  const canvas = await html2canvas(sheet, {
-    scale: 2,
-    useCORS: true,
-    backgroundColor: null
-  });
+      const response = await fetch(FORMSUBMIT_ENDPOINT, {
+        method: 'POST',
+        headers: {
+          'Accept': 'application/json'
+        },
+        body: formData
+      });
 
-  // Преобразуем canvas в Blob (а не в base64)
-  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+      const result = await response.json().catch(() => ({}));
 
-  // Создаём FormData
-  const formData = new FormData();
-  formData.append('name', playerName);
-  formData.append('_subject', `Лист ожиданий D&D — ${playerName}`);
-  formData.append('_template', 'table');
-  formData.append('_captcha', 'false');
-  formData.append('Имя игрока', playerName);
-  formData.append('Потенциально чувствительные элементы', sensitiveText || '(не заполнено)');
-  formData.append('Надежды и ожидания игрока', hopesText || '(не заполнено)');
-  formData.append('Опасения за столом', fearsText || '(не заполнено)');
-
-  // Прикрепляем файл как Blob с именем
-  if (blob) {
-    formData.append('attachment', blob, 'sheet.png');
-  }
-
-  // Отправляем. Важно: НЕ указываем Content-Type вручную!
-  const response = await fetch(FORMSUBMIT_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      'Accept': 'application/json'
-    },
-    body: formData
-  });
-
-  const result = await response.json();
-
-  if (response.ok && (result.success === "true" || result.success === true)) {
-    document.getElementById('success-modal').classList.add('active');
-  } else {
-    throw new Error(result.message || 'Ошибка отправки');
-  }
-} catch (err) {
-  console.error(err);
-  errorMsg.style.display = 'block';
-} finally {
-  submitBtn.style.visibility = 'visible';
-  submitBtn.disabled = false;
-  submitBtn.textContent = 'Подтвердить';
-}
+      if (response.ok && (result.success === "true" || result.success === true)) {
+        document.getElementById('success-modal').classList.add('active');
+      } else {
+        throw new Error(result.message || `HTTP ${response.status}`);
+      }
+    } catch (err) {
+      console.error(err);
+      errorMsg.style.display = 'block';
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Подтвердить';
+    }
   });
 </script>
 
