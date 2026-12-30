@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Лист ожиданий от игры</title>
+  <!-- Шрифт для читаемости -->
+  <link href="https://fonts.googleapis.com/css2?family=PT+Sans:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  <!-- Библиотека для скриншота листа -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background-color: #2b2b2b;
+      font-family: 'PT Sans', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: flex-start;
+      min-height: 100vh;
+    }
+
+    /* Контейнер-обертка для адаптивности */
+    .wrapper {
+      width: 100%;
+      max-width: 900px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    /* Сам лист (пропорции как у изображения) */
+    .sheet {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 1024 / 1455; /* Пропорции вашего исходника */
+      background-image: url('sheet.png');
+      background-size: 100% 100%;
+      background-repeat: no-repeat;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    /* Общие стили для полей ввода поверх листа */
+    .field {
+      position: absolute;
+      background: rgba(255, 255, 255, 0.01); /* почти прозрачный фон */
+      border: 1px dashed transparent;
+      outline: none;
+      font-family: 'PT Sans', sans-serif;
+      color: #1a1a1a;
+      resize: none;
+      overflow: hidden;
+      padding: 4px 6px;
+      line-height: 1.25;
+      transition: border-color 0.2s, background-color 0.2s;
+      border-radius: 4px;
+    }
+
+    .field:focus {
+      border-color: rgba(110, 60, 140, 0.5);
+      background: rgba(255, 255, 255, 0.35);
+    }
+
+    .field::placeholder {
+      color: rgba(80, 80, 80, 0.45);
+      font-style: italic;
+    }
+
+    /* Позиционирование полей в процентах относительно листа */
+    /* ИМЯ ИГРОКА (на линии после "ИМЯ ИГРОКА:") */
+    #player-name {
+      top: 10.6%;
+      left: 39.1%;
+      width: 34.3%;
+      height: 2.4%;
+      font-size: 16px;
+      font-weight: 700;
+      padding: 0 4px;
+      line-height: 1.1;
+    }
+
+    /* ПОТЕНЦИАЛЬНО ЧУВСТВИТЕЛЬНЫЕ ЭЛЕМЕНТЫ */
+    #sensitive {
+      top: 34.2%;
+      left: 15.4%;
+      width: 71.3%;
+      height: 17.6%;
+    }
+
+    /* НАДЕЖДЫ И ОЖИДАНИЯ ИГРОКА */
+    #hopes {
+      top: 62.6%;
+      left: 15.4%;
+      width: 71.3%;
+      height: 12.5%;
+    }
+
+    /* ОПАСЕНИЯ ЗА СТОЛОМ */
+    #fears {
+      top: 81.0%;
+      left: 15.4%;
+      width: 71.3%;
+      height: 12.0%;
+    }
+
+    /* Кнопка подтверждения в самом низу листа */
+    #submit-btn {
+      position: absolute;
+      bottom: 1.2%;
+      left: 50%;
+      transform: translateX(-50%);
+      background: linear-gradient(135deg, #6b3074, #9b4dca);
+      color: #fff;
+      border: 2px solid #fff;
+      padding: 10px 36px;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      border-radius: 25px;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+      transition: transform 0.15s, box-shadow 0.15s, opacity 0.2s;
+      z-index: 10;
+      text-transform: uppercase;
+    }
+
+    #submit-btn:hover {
+      transform: translateX(-50%) scale(1.04);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.6);
+    }
+
+    #submit-btn:disabled {
+      opacity: 0.6;
+      cursor: wait;
+      transform: translateX(-50%);
+    }
+
+    /* Модальное окно успеха */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 100;
+      padding: 20px;
+    }
+
+    .modal-overlay.active {
+      display: flex;
+    }
+
+    .modal {
+      background: #fff;
+      padding: 32px 40px;
+      border-radius: 12px;
+      text-align: center;
+      max-width: 400px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.5);
+      font-family: 'PT Sans', sans-serif;
+    }
+
+    .modal h2 {
+      margin-top: 0;
+      color: #4a1c63;
+      font-size: 24px;
+    }
+
+    .modal p {
+      color: #333;
+      font-size: 17px;
+      line-height: 1.4;
+      margin-bottom: 0;
+    }
+
+    .error-msg {
+      color: #b00020;
+      margin-top: 10px;
+      font-size: 14px;
+      display: none;
+    }
+  </style>
+</head>
+<body>
+
+<div class="wrapper">
+  <div class="sheet" id="sheet">
+    <!-- Поле имени -->
+    <input type="text" id="player-name" class="field" placeholder="Введите имя..." autocomplete="off">
+
+    <!-- Большие текстовые поля -->
+    <textarea id="sensitive" class="field" placeholder="Напишите здесь..."></textarea>
+    <textarea id="hopes" class="field" placeholder="Напишите здесь..."></textarea>
+    <textarea id="fears" class="field" placeholder="Напишите здесь..."></textarea>
+
+    <!-- Кнопка -->
+    <button id="submit-btn" type="button">Подтвердить</button>
+  </div>
+
+  <div class="error-msg" id="error-msg">Не удалось отправить. Проверьте соединение и попробуйте ещё раз.</div>
+</div>
+
+<!-- Модальное окно об успешной отправке -->
+<div class="modal-overlay" id="success-modal">
+  <div class="modal">
+    <h2>Ваша заявка отправлена!</h2>
+    <p>Спасибо! Мастер игры уже получил ваш лист ожиданий.</p>
+  </div>
+</div>
+
+<script>
+  // === НАСТРОЙКИ ===
+  // Вставьте сюда ваш Access Key из Web3Forms
+  const WEB3FORMS_KEY = "dba5c5b6-33e8-4f84-9eb2-763f4b6eb4e2";
+
+  // Поля для авто-подгонки шрифта
+  const fields = [
+    document.getElementById('sensitive'),
+    document.getElementById('hopes'),
+    document.getElementById('fears')
+  ];
+  const nameInput = document.getElementById('player-name');
+  const sheet = document.getElementById('sheet');
+  const submitBtn = document.getElementById('submit-btn');
+
+  // Функция подбора размера шрифта индивидуально для каждого поля
+  function adjustFontSize(el) {
+    // Базовый размер зависит от ширины листа на экране, чтобы пропорции сохранялись на телефонах и ПК
+    const sheetWidth = sheet.clientWidth;
+    const baseSize = Math.max(10, sheetWidth * 0.0165); // ~15.5-16.5px на десктопе
+    const minSize = baseSize * 0.55; // минимальный размер ~8.5-9px
+
+    el.style.fontSize = baseSize + 'px';
+
+    let currentSize = baseSize;
+    // Если текст не помещается по высоте, уменьшаем шрифт с шагом 0.5px
+    while (el.scrollHeight > el.clientHeight && currentSize > minSize) {
+      currentSize -= 0.5;
+      el.style.fontSize = currentSize + 'px';
+    }
+  }
+
+  // Для однострочного имени — уменьшаем, если не влезает по ширине
+  function adjustNameFontSize() {
+    const sheetWidth = sheet.clientWidth;
+    let currentSize = Math.max(12, sheetWidth * 0.017);
+    const minSize = 9;
+    nameInput.style.fontSize = currentSize + 'px';
+
+    while (nameInput.scrollWidth > nameInput.clientWidth && currentSize > minSize) {
+      currentSize -= 0.5;
+      nameInput.style.fontSize = currentSize + 'px';
+    }
+  }
+
+  // Навешиваем слушатели на все поля
+  fields.forEach(field => {
+    field.addEventListener('input', () => adjustFontSize(field));
+  });
+  nameInput.addEventListener('input', adjustNameFontSize);
+
+  // При изменении размера окна пересчитываем размеры
+  window.addEventListener('resize', () => {
+    fields.forEach(field => adjustFontSize(field));
+    adjustNameFontSize();
+  });
+
+  // Первичная инициализация после загрузки
+  window.addEventListener('load', () => {
+    fields.forEach(field => adjustFontSize(field));
+    adjustNameFontSize();
+  });
+
+  // === ОТПРАВКА ===
+  submitBtn.addEventListener('click', async () => {
+    const playerName = nameInput.value.trim();
+    const sensitiveText = document.getElementById('sensitive').value.trim();
+    const hopesText = document.getElementById('hopes').value.trim();
+    const fearsText = document.getElementById('fears').value.trim();
+
+    if (!playerName) {
+      alert("Пожалуйста, укажите ваше имя в поле «ИМЯ ИГРОКА».");
+      nameInput.focus();
+      return;
+    }
+
+    const errorMsg = document.getElementById('error-msg');
+    errorMsg.style.display = 'none';
+    submitBtn.disabled = true;
+    submitBtn.textContent = 'Отправка...';
+
+    try {
+      // Временно скрываем кнопку, чтобы она не попала на итоговый скриншот
+      submitBtn.style.visibility = 'hidden';
+
+      // Делаем снимок листа в высоком качестве
+      const canvas = await html2canvas(sheet, {
+        scale: 2, // высокое разрешение
+        useCORS: true,
+        backgroundColor: null
+      });
+
+      // Возвращаем кнопку обратно
+      submitBtn.style.visibility = 'visible';
+
+      const base64Image = canvas.toDataURL('image/png');
+
+      // Формируем данные для Web3Forms
+      const formData = {
+        access_key: WEB3FORMS_KEY,
+        subject: `Лист ожиданий D&D — ${playerName}`,
+        from_name: playerName,
+        message: `
+Имя игрока: ${playerName}
+
+Потенциально чувствительные элементы:
+${sensitiveText || '(не заполнено)'}
+
+Надежды и ожидания игрока:
+${hopesText || '(не заполнено)'}
+
+Опасения за столом:
+${fearsText || '(не заполнено)'}
+        `.trim(),
+        attachment: base64Image
+      };
+
+      const response = await fetch('https://api.web3forms.com/submit', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify(formData)
+      });
+
+      const result = await response.json();
+
+      if (response.ok && result.success) {
+        // Показываем сообщение об успехе
+        document.getElementById('success-modal').classList.add('active');
+      } else {
+        throw new Error(result.message || 'Ошибка отправки');
+      }
+    } catch (err) {
+      console.error(err);
+      submitBtn.style.visibility = 'visible';
+      errorMsg.style.display = 'block';
+    } finally {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Подтвердить';
+    }
+  });
+</script>
+
+</body>
+</html>
