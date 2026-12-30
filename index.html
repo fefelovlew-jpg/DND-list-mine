@@ -217,8 +217,8 @@
 
 <script>
   // === НАСТРОЙКИ ===
-  // Вставьте сюда ваш Access Key из Web3Forms
-  const WEB3FORMS_KEY = "dba5c5b6-33e8-4f84-9eb2-763f4b6eb4e2";
+  // AJAX-endpoint FormSubmit для вашей почты
+  const FORMSUBMIT_ENDPOINT = "https://formsubmit.co/ajax/fefelov.lew@gmail.com";
 
   // Поля для авто-подгонки шрифта
   const fields = [
@@ -232,15 +232,13 @@
 
   // Функция подбора размера шрифта индивидуально для каждого поля
   function adjustFontSize(el) {
-    // Базовый размер зависит от ширины листа на экране, чтобы пропорции сохранялись на телефонах и ПК
     const sheetWidth = sheet.clientWidth;
-    const baseSize = Math.max(10, sheetWidth * 0.0165); // ~15.5-16.5px на десктопе
-    const minSize = baseSize * 0.55; // минимальный размер ~8.5-9px
+    const baseSize = Math.max(10, sheetWidth * 0.0165);
+    const minSize = baseSize * 0.55;
 
     el.style.fontSize = baseSize + 'px';
 
     let currentSize = baseSize;
-    // Если текст не помещается по высоте, уменьшаем шрифт с шагом 0.5px
     while (el.scrollHeight > el.clientHeight && currentSize > minSize) {
       currentSize -= 0.5;
       el.style.fontSize = currentSize + 'px';
@@ -278,7 +276,7 @@
     adjustNameFontSize();
   });
 
-  // === ОТПРАВКА ===
+  // === ОТПРАВКА ЧЕРЕЗ FORMSUBMIT ===
   submitBtn.addEventListener('click', async () => {
     const playerName = nameInput.value.trim();
     const sensitiveText = document.getElementById('sensitive').value.trim();
@@ -297,42 +295,32 @@
     submitBtn.textContent = 'Отправка...';
 
     try {
-      // Временно скрываем кнопку, чтобы она не попала на итоговый скриншот
+      // Временно скрываем кнопку, чтобы она не попала на скриншот
       submitBtn.style.visibility = 'hidden';
 
       // Делаем снимок листа в высоком качестве
       const canvas = await html2canvas(sheet, {
-        scale: 2, // высокое разрешение
+        scale: 2,
         useCORS: true,
         backgroundColor: null
       });
 
-      // Возвращаем кнопку обратно
-      submitBtn.style.visibility = 'visible';
-
       const base64Image = canvas.toDataURL('image/png');
 
-      // Формируем данные для Web3Forms
+      // Формируем данные для FormSubmit
       const formData = {
-        access_key: WEB3FORMS_KEY,
-        subject: `Лист ожиданий D&D — ${playerName}`,
-        from_name: playerName,
-        message: `
-Имя игрока: ${playerName}
-
-Потенциально чувствительные элементы:
-${sensitiveText || '(не заполнено)'}
-
-Надежды и ожидания игрока:
-${hopesText || '(не заполнено)'}
-
-Опасения за столом:
-${fearsText || '(не заполнено)'}
-        `.trim(),
+        name: playerName,
+        _subject: `Лист ожиданий D&D — ${playerName}`,
+        _template: "table",
+        _captcha: "false",
+        "Имя игрока": playerName,
+        "Потенциально чувствительные элементы": sensitiveText || "(не заполнено)",
+        "Надежды и ожидания игрока": hopesText || "(не заполнено)",
+        "Опасения за столом": fearsText || "(не заполнено)",
         attachment: base64Image
       };
 
-      const response = await fetch('https://api.web3forms.com/submit', {
+      const response = await fetch(FORMSUBMIT_ENDPOINT, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -343,17 +331,17 @@ ${fearsText || '(не заполнено)'}
 
       const result = await response.json();
 
-      if (response.ok && result.success) {
-        // Показываем сообщение об успехе
+      // FormSubmit в AJAX возвращает success как строку "true"
+      if (response.ok && (result.success === "true" || result.success === true)) {
         document.getElementById('success-modal').classList.add('active');
       } else {
         throw new Error(result.message || 'Ошибка отправки');
       }
     } catch (err) {
       console.error(err);
-      submitBtn.style.visibility = 'visible';
       errorMsg.style.display = 'block';
     } finally {
+      submitBtn.style.visibility = 'visible';
       submitBtn.disabled = false;
       submitBtn.textContent = 'Подтвердить';
     }
