@@ -295,56 +295,59 @@
     submitBtn.textContent = 'Отправка...';
 
     try {
-      // Временно скрываем кнопку, чтобы она не попала на скриншот
-      submitBtn.style.visibility = 'hidden';
+  // Временно скрываем кнопку, чтобы она не попала на скриншот
+  submitBtn.style.visibility = 'hidden';
 
-      // Делаем снимок листа в высоком качестве
-      const canvas = await html2canvas(sheet, {
-        scale: 2,
-        useCORS: true,
-        backgroundColor: null
-      });
+  // Делаем снимок листа в высоком качестве
+  const canvas = await html2canvas(sheet, {
+    scale: 2,
+    useCORS: true,
+    backgroundColor: null
+  });
 
-      const base64Image = canvas.toDataURL('image/png');
+  // Преобразуем canvas в Blob (а не в base64)
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
 
-      // Формируем данные для FormSubmit
-      const formData = {
-        name: playerName,
-        _subject: `Лист ожиданий D&D — ${playerName}`,
-        _template: "table",
-        _captcha: "false",
-        "Имя игрока": playerName,
-        "Потенциально чувствительные элементы": sensitiveText || "(не заполнено)",
-        "Надежды и ожидания игрока": hopesText || "(не заполнено)",
-        "Опасения за столом": fearsText || "(не заполнено)",
-        attachment: base64Image
-      };
+  // Создаём FormData
+  const formData = new FormData();
+  formData.append('name', playerName);
+  formData.append('_subject', `Лист ожиданий D&D — ${playerName}`);
+  formData.append('_template', 'table');
+  formData.append('_captcha', 'false');
+  formData.append('Имя игрока', playerName);
+  formData.append('Потенциально чувствительные элементы', sensitiveText || '(не заполнено)');
+  formData.append('Надежды и ожидания игрока', hopesText || '(не заполнено)');
+  formData.append('Опасения за столом', fearsText || '(не заполнено)');
 
-      const response = await fetch(FORMSUBMIT_ENDPOINT, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
-        body: JSON.stringify(formData)
-      });
+  // Прикрепляем файл как Blob с именем
+  if (blob) {
+    formData.append('attachment', blob, 'sheet.png');
+  }
 
-      const result = await response.json();
+  // Отправляем. Важно: НЕ указываем Content-Type вручную!
+  const response = await fetch(FORMSUBMIT_ENDPOINT, {
+    method: 'POST',
+    headers: {
+      'Accept': 'application/json'
+    },
+    body: formData
+  });
 
-      // FormSubmit в AJAX возвращает success как строку "true"
-      if (response.ok && (result.success === "true" || result.success === true)) {
-        document.getElementById('success-modal').classList.add('active');
-      } else {
-        throw new Error(result.message || 'Ошибка отправки');
-      }
-    } catch (err) {
-      console.error(err);
-      errorMsg.style.display = 'block';
-    } finally {
-      submitBtn.style.visibility = 'visible';
-      submitBtn.disabled = false;
-      submitBtn.textContent = 'Подтвердить';
-    }
+  const result = await response.json();
+
+  if (response.ok && (result.success === "true" || result.success === true)) {
+    document.getElementById('success-modal').classList.add('active');
+  } else {
+    throw new Error(result.message || 'Ошибка отправки');
+  }
+} catch (err) {
+  console.error(err);
+  errorMsg.style.display = 'block';
+} finally {
+  submitBtn.style.visibility = 'visible';
+  submitBtn.disabled = false;
+  submitBtn.textContent = 'Подтвердить';
+}
   });
 </script>
 
