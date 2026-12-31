@@ -6,9 +6,7 @@
   <title>Лист ожиданий от игры</title>
   <link href="https://fonts.googleapis.com/css2?family=PT+Sans:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
   <style>
-    * {
-      box-sizing: border-box;
-    }
+    * { box-sizing: border-box; }
 
     body {
       margin: 0;
@@ -116,6 +114,7 @@
       transition: transform 0.15s, box-shadow 0.15s, opacity 0.2s;
       z-index: 10;
       text-transform: uppercase;
+      white-space: nowrap;
     }
 
     #submit-btn:hover {
@@ -140,9 +139,7 @@
       padding: 20px;
     }
 
-    .modal-overlay.active {
-      display: flex;
-    }
+    .modal-overlay.active { display: flex; }
 
     .modal {
       background: #fff;
@@ -199,8 +196,7 @@
 </div>
 
 <script>
-  // === НАСТРОЙКИ ===
-  const FORMSUBMIT_ENDPOINT = "https://formsubmit.co/ajax/36964173715f4c7a0f0b1da3e449dcc2";
+  const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyJ1651dl1QMyJ5NTuS2lC082tslLiWdekkopve9FzM8s7cSmV_Ozqhzh64OMF1E4tX/exec";
 
   const fields = [
     document.getElementById('sensitive'),
@@ -237,6 +233,23 @@
     }
   }
 
+  function adjustButtonSize() {
+    const w = sheet.clientWidth;
+
+    const fontSize = Math.max(9, w * 0.0178);       // 16px при ширине 900
+    const padV = Math.max(4, w * 0.0111);            // 10px при 900
+    const padH = Math.max(14, w * 0.04);             // 36px при 900
+    const radius = Math.max(12, w * 0.0278);         // 25px при 900
+    const border = Math.max(1, w * 0.0022);          // 2px при 900
+    const spacing = Math.max(0.3, w * 0.0011);       // 1px при 900
+
+    submitBtn.style.fontSize = fontSize + 'px';
+    submitBtn.style.padding = padV + 'px ' + padH + 'px';
+    submitBtn.style.borderRadius = radius + 'px';
+    submitBtn.style.borderWidth = border + 'px';
+    submitBtn.style.letterSpacing = spacing + 'px';
+  }
+
   fields.forEach(field => {
     field.addEventListener('input', () => adjustFontSize(field));
   });
@@ -245,14 +258,15 @@
   window.addEventListener('resize', () => {
     fields.forEach(field => adjustFontSize(field));
     adjustNameFontSize();
+    adjustButtonSize();
   });
 
   window.addEventListener('load', () => {
     fields.forEach(field => adjustFontSize(field));
     adjustNameFontSize();
+    adjustButtonSize();
   });
 
-  // === ОТПРАВКА ТОЛЬКО ТЕКСТА ===
   submitBtn.addEventListener('click', async () => {
     const playerName = nameInput.value.trim();
     const sensitiveText = document.getElementById('sensitive').value.trim();
@@ -271,32 +285,20 @@
     submitBtn.textContent = 'Отправка...';
 
     try {
-      // FormData без файла: простой запрос без preflight
-      const formData = new FormData();
-      formData.append('name', playerName);
-      formData.append('_subject', `Лист ожиданий D&D — ${playerName}`);
-      formData.append('_template', 'table');
-      formData.append('_captcha', 'false');
-      formData.append('Имя игрока', playerName);
-      formData.append('Потенциально чувствительные элементы', sensitiveText || '(не заполнено)');
-      formData.append('Надежды и ожидания игрока', hopesText || '(не заполнено)');
-      formData.append('Опасения за столом', fearsText || '(не заполнено)');
+      const payload = {
+        name: playerName,
+        sensitive: sensitiveText,
+        hopes: hopesText,
+        fears: fearsText
+      };
 
-      const response = await fetch(FORMSUBMIT_ENDPOINT, {
+      await fetch(APPS_SCRIPT_URL, {
         method: 'POST',
-        headers: {
-          'Accept': 'application/json'
-        },
-        body: formData
+        mode: 'no-cors',
+        body: JSON.stringify(payload)
       });
 
-      const result = await response.json().catch(() => ({}));
-
-      if (response.ok && (result.success === "true" || result.success === true)) {
-        document.getElementById('success-modal').classList.add('active');
-      } else {
-        throw new Error(result.message || `HTTP ${response.status}`);
-      }
+      document.getElementById('success-modal').classList.add('active');
     } catch (err) {
       console.error(err);
       errorMsg.style.display = 'block';
